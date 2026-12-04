@@ -1,0 +1,141 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --surface-canvas: #FAF8F3;
+  --surface-panel: #F2EFE9;
+  --surface-elevated: #FFFFFF;
+  --border-subtle: #E2DDD3;
+  --ink-primary: #1A1916;
+  --ink-muted: #5C5850;
+  --accent-cobalt: #1D4ED8;
+  --accent-vermilion: #C2410C;
+  --accent-forest: #15803D;
+
+  --font-display: 'Bricolage Grotesque', 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Noto Naskh Arabic', system-ui, sans-serif;
+  --font-urdu-display: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', system-ui, sans-serif;
+  --font-urdu-ui: 'Noto Naskh Arabic', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+.dark {
+  --surface-canvas: #14191D;
+  --surface-panel: #1C2329;
+  --surface-elevated: #222B32;
+  --border-subtle: #2C363F;
+  --ink-primary: #F3F5F7;
+  --ink-muted: #9AA5B1;
+  --accent-cobalt: #38BDF8;
+  --accent-vermilion: #FB923C;
+  --accent-forest: #4ADE80;
+}
+
+html,
+body {
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html[lang="ur"] body {
+  font-family: var(--font-urdu-ui);
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+}
+
+html[lang="ur"] h1,
+html[lang="ur"] h2,
+.font-urdu-display {
+  font-family: var(--font-urdu-display);
+  line-height: 1.95;
+}
+
+.bidi-isolate {
+  unicode-bidi: isolate;
+}
+
+.pointer-smooth {
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.dyslexia-mode {
+  letter-spacing: 0.04em;
+  word-spacing: 0.12em;
+  line-height: 1.75;
+}
+
+/* Tactile paper & slate whiteboard subtle grain */
+.board-surface-paper {
+  background-color: #FCFBF7;
+  background-image:
+    radial-gradient(rgba(26, 25, 22, 0.03) 1px, transparent 0),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.4), rgba(242, 239, 233, 0.25));
+  background-size: 24px 24px, 100% 100%;
+}
+
+.dark .board-surface-paper {
+  background-color: #161D22;
+  background-image:
+    radial-gradient(rgba(243, 245, 247, 0.035) 1px, transparent 0),
+    linear-gradient(to bottom, rgba(34, 43, 50, 0.25), rgba(16, 21, 25, 0.35));
+  background-size: 24px 24px, 100% 100%;
+}
+
+/* Scrollbar polish */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(92, 88, 80, 0.25);
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(154, 165, 177, 0.25);
+}
+
+@keyframes markerDashFlow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+@keyframes markerSpotlightPulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 0px rgba(56, 189, 248, 0));
+  }
+  50% {
+    filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.55));
+  }
+}
+
+.svg-animated-stage path[stroke-dasharray],
+.svg-animated-stage line[stroke-dasharray] {
+  animation: markerDashFlow 1.6s linear infinite;
+}
+
+.svg-part-spotlight {
+  animation: markerSpotlightPulse 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

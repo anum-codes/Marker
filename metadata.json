@@ -1,0 +1,6 @@
+{
+  "name": "Marker",
+  "description": "An interactive one-on-one AI whiteboard instructor that writes, draws, speaks in word-level sync, runs simulations, and answers interruptions in real time.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,152 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'preferredLanguage', 'uiLocale', 'theme', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'preferredLanguage', 'uiLocale', 'theme', 'reducedMotion', 'dyslexiaFont', 'fontScale', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && data.preferredLanguage is string && data.preferredLanguage.size() >= 2 && data.preferredLanguage.size() <= 16
+        && data.uiLocale is string && data.uiLocale.size() >= 2 && data.uiLocale.size() <= 16
+        && data.theme in ['paper', 'chalkboard']
+        && (!('reducedMotion' in data) || data.reducedMotion is bool)
+        && (!('dyslexiaFont' in data) || data.dyslexiaFont is bool)
+        && (!('fontScale' in data) || (data.fontScale is number && data.fontScale >= 0.8 && data.fontScale <= 1.6))
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidSavedLesson(data, userId, lessonId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'topic', 'title', 'language', 'level', 'scriptJson', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'topic', 'title', 'language', 'level', 'progressPct', 'currentSceneIdx', 'scriptJson', 'updatedAt'])
+        && data.id is string && data.id == lessonId && isValidId(data.id)
+        && data.ownerUid is string && data.ownerUid == userId
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 300
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.language is string && data.language.size() >= 2 && data.language.size() <= 16
+        && data.level is string && data.level.size() >= 1 && data.level.size() <= 40
+        && (!('progressPct' in data) || (data.progressPct is number && data.progressPct >= 0 && data.progressPct <= 100))
+        && (!('currentSceneIdx' in data) || (data.currentSceneIdx is number && data.currentSceneIdx >= 0 && data.currentSceneIdx <= 200))
+        && data.scriptJson is string && data.scriptJson.size() >= 2 && data.scriptJson.size() <= 400000
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidLearnerConcept(data, userId, conceptSlug) {
+      return data.keys().hasAll(['slug', 'ownerUid', 'label', 'mastery', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'ownerUid', 'label', 'subject', 'mastery', 'confidence', 'misconceptions', 'preferredStyle', 'updatedAt'])
+        && data.slug is string && data.slug == conceptSlug && isValidId(data.slug)
+        && data.ownerUid is string && data.ownerUid == userId
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 140
+        && (!('subject' in data) || (data.subject is string && data.subject.size() <= 64))
+        && data.mastery is number && data.mastery >= 0 && data.mastery <= 1
+        && (!('confidence' in data) || (data.confidence is number && data.confidence >= 0 && data.confidence <= 1))
+        && (!('misconceptions' in data) || (data.misconceptions is list && data.misconceptions.size() <= 20))
+        && (!('preferredStyle' in data) || data.preferredStyle in ['analogy', 'example', 'formal', 'visual'])
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidSrsCard(data, userId, cardId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'conceptSlug', 'prompt', 'answer', 'stability', 'difficulty', 'dueAtMs', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'conceptSlug', 'lessonTitle', 'prompt', 'answer', 'stability', 'difficulty', 'reps', 'lapses', 'dueAtMs', 'updatedAt'])
+        && data.id is string && data.id == cardId && isValidId(data.id)
+        && data.ownerUid is string && data.ownerUid == userId
+        && data.conceptSlug is string && isValidId(data.conceptSlug)
+        && (!('lessonTitle' in data) || (data.lessonTitle is string && data.lessonTitle.size() <= 200))
+        && data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 600
+        && data.answer is string && data.answer.size() >= 1 && data.answer.size() <= 1200
+        && data.stability is number && data.stability >= 0 && data.stability <= 36500
+        && data.difficulty is number && data.difficulty >= 0 && data.difficulty <= 10
+        && (!('reps' in data) || (data.reps is number && data.reps >= 0 && data.reps <= 10000))
+        && (!('lapses' in data) || (data.lapses is number && data.lapses >= 0 && data.lapses <= 10000))
+        && data.dueAtMs is number && data.dueAtMs >= 0
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    // Health check document used exclusively by startup connectivity check
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming(), userId);
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'uiLocale', 'theme', 'reducedMotion', 'dyslexiaFont', 'fontScale', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /lessons/{lessonId} {
+        allow get: if isValidId(userId) && isValidId(lessonId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(lessonId) && isOwner(userId) && isValidSavedLesson(incoming(), userId, lessonId);
+        allow update: if isValidId(userId)
+          && isValidId(lessonId)
+          && isOwner(userId)
+          && isValidSavedLesson(incoming(), userId, lessonId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['topic', 'title', 'language', 'level', 'progressPct', 'currentSceneIdx', 'scriptJson', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(lessonId) && isOwner(userId);
+      }
+
+      match /concepts/{conceptSlug} {
+        allow get: if isValidId(userId) && isValidId(conceptSlug) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(conceptSlug) && isOwner(userId) && isValidLearnerConcept(incoming(), userId, conceptSlug);
+        allow update: if isValidId(userId)
+          && isValidId(conceptSlug)
+          && isOwner(userId)
+          && isValidLearnerConcept(incoming(), userId, conceptSlug)
+          && incoming().slug == existing().slug
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'subject', 'mastery', 'confidence', 'misconceptions', 'preferredStyle', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(conceptSlug) && isOwner(userId);
+      }
+
+      match /srs_cards/{cardId} {
+        allow get: if isValidId(userId) && isValidId(cardId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(cardId) && isOwner(userId) && isValidSrsCard(incoming(), userId, cardId);
+        allow update: if isValidId(userId)
+          && isValidId(cardId)
+          && isOwner(userId)
+          && isValidSrsCard(incoming(), userId, cardId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['conceptSlug', 'lessonTitle', 'prompt', 'answer', 'stability', 'difficulty', 'reps', 'lapses', 'dueAtMs', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(cardId) && isOwner(userId);
+      }
+    }
+  }
+}

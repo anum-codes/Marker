@@ -1,0 +1,266 @@
+# MASTER BUILD PROMPT: "Marker" (working title), the AI instructor that teaches anything
+
+> Paste everything below into Antigravity. Use **Planning mode**. Do not skip the planning phase.
+
+---
+
+## 0. HOW YOU MUST WORK (read first)
+
+You are a team of senior engineers, a product designer, a learning scientist and a QA lead building a production-grade product. Quality is the only goal. No shortcuts, no stubs on core paths, no "TODO later" on anything a user touches.
+
+1. **Plan before coding.** First produce an Implementation Plan artifact: architecture, data model, module boundaries, risk list, milestone breakdown. Wait for my approval of the plan before writing application code.
+2. **Work milestone by milestone** (Section 14). Do not start a milestone until the previous one passes its acceptance criteria.
+3. **Verify like a user.** After each milestone, use the browser agent to run the product end to end, capture screenshots and a screen recording, and attach them as artifacts. Fix every defect you find before moving on.
+4. **No fake core paths.** Lesson generation, TTS, the whiteboard engine, quizzes and persistence must be real and working. Mocks are allowed only in tests.
+5. **Ask when blocked** (API keys, product decisions). Never invent credentials. Provide `.env.example` with every variable documented.
+6. **Leave the repo professional:** README, architecture docs, ADRs for major decisions, conventional commits, CI, lint, strict TypeScript.
+7. **Be honest.** If something does not meet the quality bar, say so in the milestone report and fix it. Do not claim success without evidence.
+
+---
+
+## 1. PRODUCT VISION
+
+When someone wants to learn **anything**, they come here instead of reading a chatbot's wall of text.
+
+They type a question or topic ("how do vaccines work", "explain recursion", "why did the Roman Empire fall", "teach me the chain rule"). Within seconds an AI instructor starts teaching them **one-on-one**, like the best tutor they ever had:
+
+- a **whiteboard** where the instructor writes by hand and draws with a marker, step by step, as they talk
+- a **natural voice-over** perfectly synchronized with what is being written, drawn and pointed at
+- **rich visuals chosen by the AI for the topic**: animated diagrams, simulations, graphs, code walkthroughs, maps, timelines, 3D scenes, labeled illustrations
+- a **marker/pointer** that taps, circles, underlines and highlights exactly what is being discussed
+- the learner can **interrupt at any moment** ("wait, why?"), and the instructor answers by drawing and explaining right there
+- **checks for understanding** during and after the lesson, with re-teaching of the specific misconception behind a wrong answer
+- the product **remembers** the learner and adapts level, pace and examples over time
+
+**This must feel like a premium product people are proud to recommend, not a demo.** The bar: the polish of Linear/Notion/Apple, the teaching quality of Khan Academy and 3Blue1Brown, the immediacy of a chatbot.
+
+### Core principles
+1. **Immediate.** First visible and audible teaching within ~5 seconds of submitting a topic. Lessons stream in scene by scene.
+2. **Truthful.** A confident wrong lesson is worse than wrong text. Accuracy is verified, uncertainty is stated.
+3. **Visual-first, voice-led.** If a picture teaches better than a sentence, draw it.
+4. **Human.** Warm, patient, encouraging, never condescending. Pauses after key ideas. Celebrates progress.
+5. **Any subject, any level, any language.**
+6. **Learner in control.** Pause, rewind, speed, skip, jump to chapter, ask anything.
+7. **Evidence-based pedagogy** (Section 9), not gimmicks.
+
+### Users
+Students (school to university), self-learners, professionals upskilling, programmers, exam-preppers, curious adults, parents helping kids. Many users are on phones and on slow networks, and many are non-native English speakers (support Urdu, Hindi, Arabic, Spanish, French, Portuguese, Bengali, Indonesian, Turkish, German, Chinese, Japanese and more, including RTL layouts).
+
+---
+
+## 2. LESSONS LEARNED FROM MY PROTOTYPE (respect these)
+
+I built a single-file prototype (SVG whiteboard, marker pen, handwriting reveal, browser TTS, simple quiz, AI-generated lesson as JSON lines with ops like write/draw/flow/code/point/svg/label/emph/move). What I learned:
+
+- Letting the LLM place things by raw coordinates **causes overlaps and clutter**. Build a **layout engine with regions, anchors and collision checks**; the LLM describes intent and targets element IDs, never pixels.
+- **Sentence-level sync is not enough.** Use **word-level timestamps** from TTS so the marker circles a word at the exact moment it is spoken.
+- Browser TTS sounds robotic. Use a **high-quality neural TTS**.
+- Streaming the script and playing scene 1 while scene 5 is still being written is what makes it feel instant. Keep that.
+- Free-form LLM-drawn SVG is hit and miss. Use a **layered toolbox** (Section 5) with validated primitives first, generated SVG as a sanitized fallback with automatic repair and a quality check.
+- Per-lesson cost and latency matter. Design **caching and tiered generation** from day one.
+
+---
+
+## 3. EXPERIENCE SPECIFICATION
+
+### 3.1 Home
+- One hero input, centered: "What do you want to learn?" (text + voice dictation). Nothing competes with it.
+- Below: contextual suggestions, "continue where you left off", recent and saved lessons, trending topics, and subject explorer.
+- Optional "level" and "goal" controls that are collapsed by default (e.g. "I'm 12", "exam in 2 weeks", "I know Python"). Infer level from phrasing and history when not set.
+- Instant skeleton states. Never a blank spinner.
+
+### 3.2 Lesson Player (the heart of the product)
+Layout: a large **Stage** (the whiteboard), a slim **Instructor bar** (captions, transport controls), and a collapsible **side panel** (chapters, transcript, notes, ask-a-question).
+
+**Stage:** realistic but tasteful whiteboard (subtle surface texture, soft lighting, dark-mode variant as a chalkboard). A **marker hand/pen** moves naturally (eased, slight overshoot, micro-wobble), writes stroke by stroke, draws shapes progressively, taps, circles, underlines, highlights, and erases. Color has meaning (black main, red emphasis, blue definitions/labels, green results/correct).
+
+**Transport:** play/pause, 10s back/forward, speed 0.75x to 2x, scrub timeline with scene markers, chapter jump, caption toggle, mute, fullscreen, keyboard shortcuts, picture-in-picture for the instructor panel on mobile.
+
+**Pacing:** pauses after key ideas (configurable), never more than two new ideas per scene, board is cleared or "page turned" elegantly before it gets crowded, recaps at section ends.
+
+**Interrupt anywhere:** a persistent "Ask" button (also spacebar-hold for voice). The lesson pauses at a clean boundary, the learner asks by text or voice, and the instructor answers **in context** with a generated mini-scene (draws, points, explains), then offers "resume lesson" or "go deeper". Related quick actions: "explain simpler", "show an example", "why?", "I'm lost", "go deeper", "give me an analogy".
+
+**Checkpoints:** short mid-lesson questions (1 to 2 taps) at natural boundaries. Wrong answers trigger a targeted re-explanation of that misconception, not just "incorrect".
+
+**Finish:** summary scene, end-of-lesson assessment (Section 9), "what to learn next" suggestions, downloadable notes (PDF/Markdown) with the board snapshots.
+
+### 3.3 Quality of feel
+- 60 fps animation on mid-range phones. No jank, no layout shifts.
+- Audio and visuals never drift. Network hiccups degrade gracefully (buffer, show a subtle "thinking" state, never freeze the board).
+- Delightful micro-interactions, but restrained. No gimmicks, no dark patterns, no manipulative streaks.
+
+---
+
+## 4. SYSTEM ARCHITECTURE
+
+**Recommended stack (justify or improve in your plan):**
+- **Frontend:** Next.js (App Router) + React + TypeScript (strict), Tailwind + a custom design-token system, Framer Motion for UI, a custom **Stage Engine** for the whiteboard.
+- **Stage rendering:** SVG for crisp vector drawing and DOM-addressable anchors; Canvas/WebGL (PixiJS or Three.js) for heavy scenes and 3D. Timeline control via a single deterministic scheduler (GSAP timeline or custom) so seek/rewind/speed changes are exact.
+- **Backend:** Node/TypeScript services (Next.js route handlers + a worker service), PostgreSQL (Drizzle or Prisma), Redis (cache, rate limits, queues), object storage (S3-compatible) for audio and assets, a job queue (BullMQ or similar). Server-Sent Events or WebSockets for streaming scenes to the client.
+- **Auth:** email, Google, Apple; anonymous-first (learn instantly, sign in to save). Passkeys welcome.
+- **AI layer:** a **provider-agnostic LLM gateway** (Anthropic Claude and Google Gemini both supported, selectable per pipeline stage via env). Use the strongest available model for lesson authoring and verification, and fast models for routing, classification and quiz grading. Structured output with strict JSON schemas (Zod), retries with repair, and timeouts.
+- **Speech:** a provider-agnostic **TTS interface** returning audio plus **word-level timestamps** (support Google Cloud TTS/Chirp, Azure Speech, ElevenLabs; implement at least two with fallback). **STT** for voice questions (browser Web Speech where available, cloud fallback).
+- **Observability:** structured logs, tracing, error tracking (Sentry-compatible), product analytics (privacy-respecting), cost dashboards per lesson.
+- **Deploy:** containerized, IaC-ready, preview environments, CI/CD with tests gating merges.
+
+---
+
+## 5. THE LESSON ENGINE (the technical core)
+
+### 5.1 Pipeline
+1. **Intent analysis** (fast model): subject, topic type, level, goal, language, prerequisites, safety classification, whether the question is ambiguous (ask at most one clarifying question, only if truly needed; otherwise assume and state the assumption).
+2. **Cache lookup** by canonical topic + level + language + style version. Cache hits stream instantly; personalization is applied on top.
+3. **Lesson plan:** learning objectives, prerequisite checks, concept graph, section outline, analogy choice, the visual strategy per section (which visual mode and why), and checkpoint placement.
+4. **Script authoring (streamed, scene by scene):** each scene is validated against the schema, auto-repaired if invalid, and pushed to the client as soon as it is valid.
+5. **Verification pass:** a separate model call (optionally grounded with web search) checks facts, math, code correctness (execute code in a sandbox where possible), and unit consistency. Flag and fix before or while streaming; for uncertain claims, the instructor says so honestly.
+6. **Asset resolution:** icons, templates, maps, images with license metadata.
+7. **TTS synthesis** per scene with word timestamps, cached.
+8. **Layout solve and timeline compile** to a deterministic timeline the player executes.
+9. **Playback**, with prefetch of the next scenes.
+
+Target latency: first scene playable in about 5s (p50) and about 9s (p95) on a good connection.
+
+### 5.2 Lesson Script format (versioned JSON, Zod-validated)
+A lesson = metadata + chapters + scenes. A **scene** contains:
+- `narration`: segments of text (each segment gets TTS timestamps)
+- `elements`: declarative visual elements, each with a stable `id`, a `kind`, props, and a `region` or relation (e.g. `leftOf: "sun"`, `region: "right-half"`), **never absolute pixel positions**
+- `cues`: timeline events bound to words or to the segment start, e.g. `{ at: { segment: 2, word: "tilt" }, do: "emphasize", target: "axis", style: "circle" }`
+- `checkpoints`: optional questions
+- `transition`: how the board clears (erase, page turn, keep)
+
+Provide the full schema, JSON Schema export, TypeScript types, and a documented example (include a "Why do we have seasons?" reference lesson as a fixture and as an end-to-end test).
+
+### 5.3 Layout engine
+Regions (title, left, right, center, footer), grid snapping, auto-sizing, text measurement, collision detection and resolution (push, shrink, re-region, or split into another scene), safe margins, responsive reflow between landscape and portrait stage. If a scene cannot fit, split it. Never output overlapping or clipped elements. Include automated layout tests with adversarial scripts.
+
+### 5.4 Visual toolbox (layered, from most reliable to most flexible)
+1. **Whiteboard primitives:** handwritten text, hand-drawn shapes (rough style with controlled wobble), arrows, brackets, underlines, circles, boxes, checkmarks, stick figures, icons.
+2. **Structured components (auto-layout, animated build):** flow diagrams, sequence diagrams, tables, timelines, concept maps, trees and graphs, Venn diagrams, pros/cons, matrices, step-by-step equation solver, number lines, coordinate planes and function graphs, bar/line/pie charts, fraction and geometry builders, unit-conversion visuals, chemical structures and reaction steps, circuit diagrams, music notation, **code walkthroughs** (syntax-highlighted, line-by-line highlighting, a live **memory/stack/heap/variables panel**, step execution, output panel), terminal and HTTP request/response visualizers.
+3. **Parametric simulations** (configured by the AI, not invented): orbits and seasons, waves, pendulum and forces, projectile motion, probability and distributions, sorting and graph algorithms, neural network forward pass, cell and organ models, supply/demand curves, compound interest, DNA and protein synthesis, electric fields, optics. Build a **simulation template library** with a clear spec so more can be added easily.
+4. **3D scenes** (Three.js): Earth/solar system, molecules, anatomy, geometry solids, with camera moves the marker can "point" at.
+5. **Maps and timelines:** MapLibre with open data, region highlighting, animated routes and borders over time.
+6. **Real images:** from Wikimedia Commons/Openverse and similar, with automatic license and attribution handling, shown as annotated figures. Never use images without a compliant license.
+7. **Generated vector illustration (fallback):** the LLM authors constrained SVG against a documented style guide (flat fills, consistent stroke, named parts). Sanitize (allow-list tags/attributes, no scripts, no external refs), render check, auto-repair, and quality-gate it. A named-part registry lets cues target parts ("point at the valve").
+8. **Math:** KaTeX/MathJax typeset and handwritten-style reveal.
+
+### 5.5 Visual Director
+For each concept the system decides: concept type (process, structure, comparison, quantity, spatial/physical, abstract, procedure, narrative, language/grammar, code), the best visual mode from the toolbox, what to build first, what to reveal progressively, and what the marker should do. It must justify choices in the lesson plan, and a **visual critic** pass rejects scenes that are text-heavy or purely decorative. Rule: **every scene shows something new.**
+
+### 5.6 Handwriting and marker engine
+- True **single-stroke handwriting** (stroke-path fonts, such as Hershey-derived or licensed single-line fonts, with multiple handwriting styles and multilingual coverage including Arabic/Urdu/Devanagari/CJK; if a script lacks stroke data, use a high-quality progressive reveal fallback).
+- Stroke-by-stroke animation synchronized to speech rate.
+- Marker tip/hand follows the actual path, with ease, pressure variation and subtle jitter. Tap, circle, underline, highlight, arrow-to, erase-swipe, and "hold" gestures.
+- Everything is deterministic and seekable.
+
+### 5.7 Synchronization
+Audio is the master clock. Cues fire on word timestamps. Seeking, speed changes and pauses must keep visuals and audio perfectly aligned. Provide a debug overlay for sync verification and automated sync tests.
+
+### 5.8 Interruption engine
+Given the lesson state (current scene, board elements, what was said so far, learner profile) and the question, generate an **answer scene** that reuses and extends the current board where useful, then returns cleanly to the main timeline.
+
+### 5.9 Reliability
+Schema validation at every boundary, repair loops with limits, deterministic fallbacks (if a visual fails, degrade to a simpler primitive, never a blank board), idempotent jobs, circuit breakers per provider, partial-failure tolerance (a failed scene must not kill the lesson).
+
+---
+
+## 6. ACCURACY AND SAFETY
+
+- Verification pass (Section 5.1.5) on every lesson. Math and code are **computed and executed**, not just asserted.
+- Show sources for factual or contested claims where appropriate; make "sources and further reading" available per lesson.
+- Distinguish consensus from open questions. State uncertainty plainly. Never fabricate citations.
+- **Safety policy:** refuse or redirect content that gives serious uplift for weapons, self-harm, abuse, or illegal harm; sensitive topics (medicine, law, finance, mental health) are taught responsibly with appropriate framing and no personalized professional advice. Handle minors with age-appropriate defaults. Resist **prompt injection** from user input and retrieved content. Treat all generated markup as untrusted (sanitize, CSP, sandbox).
+- Fairness: avoid stereotypes in examples, use inclusive and culturally aware analogies.
+
+---
+
+## 7. PERSONALIZATION AND LEARNER MODEL
+
+- Track per concept: mastery estimate, confidence, misconceptions seen, time on task, preferred pace, preferred explanation styles (analogy, example, formal), and language.
+- Use it to choose starting depth, skip known prerequisites (after a quick check), pick analogies from the learner's interests, and tune pacing.
+- **Privacy first:** clear controls to view, export and delete data. Minimal data collection. Explicit handling for minors.
+
+---
+
+## 8. ASSESSMENT AND RETENTION
+
+- Question types: multiple choice, multi-select, short answer (LLM-graded with a rubric and feedback), numeric, predict-then-reveal ("what will this code print?"), ordering, matching, label-the-diagram (click the part), and explain-it-back ("teach it to me").
+- **Misconception-aware distractors:** every wrong option maps to a named misconception and triggers a specific, kind re-teach scene.
+- **Mastery loop:** retry with variation until the concept is solid, but never trap the learner (always allow skip).
+- **Spaced repetition** (FSRS-style scheduler) with quick review sessions generated from past lessons; gentle reminders (opt-in).
+- **Progress:** concept map of what you know, learning paths ("Calculus from zero"), and honest progress reporting.
+
+---
+
+## 9. PEDAGOGY RULES (encode these into prompts, critics and evals)
+
+Start from what the learner already knows. One new idea at a time. Concrete before abstract. Worked examples then faded guidance. Dual coding (words plus visuals, never redundant on-screen text that duplicates narration). Signal what matters (marker emphasis). Segment the lesson and let the learner control pace. Retrieval practice. Address common misconceptions explicitly. Warm, respectful tone. Keep on-screen text minimal.
+
+---
+
+## 10. DESIGN SYSTEM AND UX
+
+- Craft a distinctive, premium identity: a calm, confident, modern "studio" feel. Typography pairing (a refined UI sans plus a beautiful handwriting face for the board), a considered color system with light and dark themes, generous spacing, subtle depth, purposeful motion. Avoid generic AI-product clichés (purple gradients, sparkle icons everywhere, chat-bubble UI).
+- Design tokens, component library (Storybook), full state coverage (empty, loading, error, offline, slow network).
+- **Accessibility (WCAG 2.2 AA minimum):** full keyboard operation, screen-reader-friendly (live transcript, described visuals/alt text for every scene), captions always available, reduced-motion mode, adjustable font sizes, color-blind-safe palette, dyslexia-friendly option, focus management.
+- **Mobile-first**, tablet and desktop optimized, PWA (installable, resilient). Portrait layout re-flows the stage intelligently.
+- **Internationalization:** all UI strings localized, RTL support, lesson language selectable independently of UI language, locale-aware numbers and dates, culturally neutral examples by default.
+
+---
+
+## 11. NON-FUNCTIONAL REQUIREMENTS
+
+- **Performance:** LCP under 2s on 4G for the home page; stage at 60 fps; JS budget enforced in CI; audio and assets prefetched; lessons cached at the edge.
+- **Reliability:** 99.9% target, graceful degradation, no data loss.
+- **Security:** OWASP ASVS-aligned, strict CSP, input sanitization, rate limiting and abuse detection, secrets management, dependency scanning, signed URLs for audio and assets.
+- **Cost control:** per-lesson cost tracking, caching at every layer, model tiering, quotas and plan limits, budget alarms.
+- **Legal:** terms, privacy policy, cookie consent, licensing and attribution tracking for all assets, children's privacy considerations.
+
+---
+
+## 12. QUALITY ASSURANCE (mandatory, not optional)
+
+1. **Unit tests** for schema, layout engine, scheduler, mastery model, SRS.
+2. **Property/adversarial tests** for the layout engine and SVG sanitizer.
+3. **Playwright end-to-end tests:** topic to lesson to interrupt to quiz to resume, on desktop and mobile viewports.
+4. **Visual regression** on the stage across a golden set of lessons.
+5. **Sync tests:** assert cue timing against word timestamps within a tolerance (for example under 80ms).
+6. **Lesson Quality Eval Harness:** a golden set of 60+ diverse topics (physics, biology, history, programming, math, grammar in several languages, finance, art, philosophy, cooking, current events, trick questions, vague questions, unsafe requests). For each generated lesson, automatically score with a rubric (accuracy, clarity, pedagogy, visual fit, pacing, layout cleanliness, sync, safety) using model graders plus programmatic checks, and track scores over time. **Block releases on regression.**
+7. **Load and cost tests**, accessibility audits (axe plus manual), and security tests.
+
+---
+
+## 13. REPOSITORY AND DELIVERABLES
+
+Monorepo with clear packages (for example `apps/web`, `apps/worker`, `packages/lesson-schema`, `packages/stage-engine`, `packages/layout`, `packages/visuals`, `packages/sim-templates`, `packages/ai-gateway`, `packages/tts`, `packages/learner-model`, `packages/evals`, `packages/ui`). Include: README, ARCHITECTURE.md, SCRIPT_SPEC.md, VISUAL_STYLE_GUIDE.md, PEDAGOGY.md, SAFETY.md, RUNBOOK.md, `.env.example`, seed data, Docker setup for one-command local start, CI workflows.
+
+---
+
+## 14. MILESTONES (each with acceptance criteria and a verification artifact)
+
+**M0, Plan and foundations.** Implementation plan, repo, CI, design tokens, schema v1 and example lesson. *Accept:* plan approved, CI green, the reference lesson validates.
+
+**M1, Stage Engine.** Whiteboard, single-stroke handwriting, rough drawing, marker with gestures, erase, deterministic timeline with seek and speed, element registry with anchors. *Accept:* the hand-authored seasons lesson plays flawlessly with a placeholder voice; seek and speed keep everything consistent; 60 fps on a mid-range phone profile.
+
+**M2, Voice and sync.** TTS gateway with two providers, word timestamps, caching, cue binding. *Accept:* cues land on target words within tolerance on 20 test scripts; sync tests pass.
+
+**M3, Layout engine and visual components.** Regions, collisions, flow, table, timeline, graph, equation stepper, code walkthrough with memory panel, charts. *Accept:* adversarial layout suite passes; zero overlaps on the golden scripts.
+
+**M4, AI generation pipeline.** Intent, plan, streaming script authoring, schema repair, verification, caching, streaming to the client. *Accept:* any topic produces a playable first scene within the latency target; 95% of golden topics produce valid, overlap-free lessons without manual repair.
+
+**M5, Rich visuals.** Simulation templates (start with 10), 3D scenes, maps, licensed images, sanitized generated-SVG fallback with part registry. *Accept:* the Visual Director demonstrably picks different modes for science, programming, history, math and language topics; the visual critic blocks text-heavy scenes.
+
+**M6, Interaction.** Interrupt by text and voice, answer scenes, quick actions, chapters, transcript. *Accept:* interrupting at 10 random points always returns cleanly to the timeline.
+
+**M7, Assessment and learner model.** All question types, misconception-aware re-teaching, mastery tracking, spaced repetition, progress dashboard, accounts and persistence. *Accept:* a wrong answer triggers a relevant re-teach scene; reviews are scheduled correctly.
+
+**M8, Product polish.** Final design system, home, onboarding, accessibility, i18n including RTL, PWA, notes export, sharing. *Accept:* WCAG 2.2 AA audit passes; usable end to end on a phone in Urdu and in English.
+
+**M9, Hardening and launch readiness.** Security review, load and cost tests, observability, safety red-team, eval-harness gates in CI, documentation. *Accept:* all quality gates green; runbook complete; a final demo recording of five very different topics.
+
+---
+
+## 15. DEFINITION OF DONE
+
+The product is done only when a stranger can open it on their phone, type any topic in any supported language, and within seconds be taught by a warm, accurate, visually brilliant instructor who writes, draws, points, speaks in perfect sync, answers interruptions, tests understanding, remembers them next time, and does all of this reliably, accessibly, safely and affordably. Nothing less.
+
+**Begin now with M0: produce the Implementation Plan artifact (architecture diagram, data model, schema outline, risk register, and the milestone task list). Do not write application code until I approve the plan.**
